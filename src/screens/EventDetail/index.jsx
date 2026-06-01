@@ -9,14 +9,11 @@ import {
     Image,
     TouchableOpacity,
 } from "react-native";
-import { databases } from "../../services/appWriteConfig";
+import { databases, DATABASE_ID, EVENTOS_COLLECTION_ID } from "../../services/appWriteConfig";
 import { styles } from "./EventDetail.styles";
 import { AppContext } from "../../context/AppContext";
 import ModalConfirmation from "../../components/ModalConfirmation";
 import { useNavigation } from "@react-navigation/native";
-
-const DATABASE_ID = "68fe300d00286f2ad20a";
-const EVENTOS_COLLECTION_ID = "eventos";
 
 const EventDetail = ({ route }) => {
     const navigation = useNavigation();

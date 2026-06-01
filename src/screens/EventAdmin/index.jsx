@@ -7,13 +7,9 @@ import {
   TouchableOpacity,
   Alert,
 } from "react-native";
-import { databases } from "../../services/appWriteConfig";
+import { databases, DATABASE_ID, EVENTOS_COLLECTION_ID, USUARIOS_COLLECTION_ID } from "../../services/appWriteConfig";
 import { styles } from "./EventAdminStyle";
 import Ionicons from "react-native-vector-icons/Ionicons";
-
-const DATABASE_ID = "68fe300d00286f2ad20a";
-const EVENTOS_COLLECTION_ID = "eventos";
-const USERS_COLLECTION_ID = "68fe41620009211f1022";
 
 const EventAdmin = ({ route }) => {
   const { evento } = route.params;
@@ -42,7 +38,7 @@ const EventAdmin = ({ route }) => {
 
       // Busca os dados dos usuários no Appwrite (userProfile)
       const userPromises = participantIds.map((id) =>
-        databases.getDocument(DATABASE_ID, USERS_COLLECTION_ID, id).catch((err) => {
+        databases.getDocument(DATABASE_ID, USUARIOS_COLLECTION_ID, id).catch((err) => {
           console.warn(`Erro ao buscar usuário ${id}:`, err.message);
           return null; // evita travar caso algum id não exista mais
         })

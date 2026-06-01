@@ -13,9 +13,8 @@ const Login = () => {
     const [email, setEmail] = useState("");
     const navigation = useNavigation();
 
-    const handleLogin = () => {
-        login({ email, password });
-        navigation.navigate('Home');
+    const handleLogin = async () => {
+        await login({ email, password });
     };
 
     return (

@@ -7,13 +7,10 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
-import { databases } from "../../services/appWriteConfig";
+import { databases, DATABASE_ID, EVENTOS_COLLECTION_ID } from "../../services/appWriteConfig";
 import { styles } from "./Eventilist.style";
 import EventItem from "../../components/EventItem";
 import { AppContext } from "../../context/AppContext";
-
-const DATABASE_ID = "68fe300d00286f2ad20a";
-const EVENTOS_COLLECTION_ID = "eventos";
 
 export const EventList = () => {
   const navigation = useNavigation();

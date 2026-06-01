@@ -1,9 +1,6 @@
 import React, { useEffect } from "react";
 import { ID } from "appwrite";
-import { databases } from "./appWriteConfig";
-
-const DATABASE_ID = "68fe300d00286f2ad20a";
-const EVENTOS_COLLECTION_ID = "eventos";
+import { databases, DATABASE_ID, EVENTOS_COLLECTION_ID } from "./appWriteConfig";
 
 const useSeedEvents = () => {
     useEffect(() => {

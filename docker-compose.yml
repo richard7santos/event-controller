@@ -1,0 +1,248 @@
+version: '3'
+
+x-logging: &x-logging
+  logging:
+    driver: json-file
+    options:
+      max-file: '5'
+      max-size: 10m
+
+x-appwrite-env: &x-appwrite-env
+  _APP_ENV: production
+  _APP_LOCALE: pt-br
+  _APP_CONSOLE_WHITELIST_ROOT: enabled
+  _APP_CONSOLE_WHITELIST_EMAILS: ''
+  _APP_CONSOLE_WHITELIST_IPS: ''
+  _APP_OPTIONS_ABUSE: disabled
+  _APP_OPTIONS_FORCE_HTTPS: disabled
+  _APP_OPENSSL_KEY_V1: ${APPWRITE_SECRET_KEY}
+  _APP_DOMAIN: ${APPWRITE_DOMAIN}
+  _APP_DOMAIN_TARGET: ${APPWRITE_DOMAIN}
+  _APP_DOMAIN_FUNCTIONS: ${APPWRITE_DOMAIN}
+  _APP_REDIS_HOST: redis
+  _APP_REDIS_PORT: '6379'
+  _APP_DB_HOST: mariadb
+  _APP_DB_PORT: '3306'
+  _APP_DB_SCHEMA: appwrite
+  _APP_DB_USER: appwrite
+  _APP_DB_PASS: ${DB_PASS}
+  _APP_USAGE_STATS: disabled
+  _APP_STORAGE_LIMIT: '30000000'
+  _APP_STORAGE_PREVIEW_LIMIT: '20000000'
+  _APP_STORAGE_ANTIVIRUS: disabled
+  _APP_STORAGE_DEVICE: local
+  _APP_SMTP_HOST: ''
+  _APP_SMTP_PORT: ''
+  _APP_SMTP_SECURE: ''
+  _APP_SMTP_USERNAME: ''
+  _APP_SMTP_PASSWORD: ''
+  _APP_MAINTENANCE_INTERVAL: '86400'
+  _APP_MAINTENANCE_RETENTION_EXECUTION: '1209600'
+  _APP_MAINTENANCE_RETENTION_CACHE: '2592000'
+  _APP_MAINTENANCE_RETENTION_ABUSE: '86400'
+  _APP_MAINTENANCE_RETENTION_AUDIT: '1209600'
+
+services:
+
+  # ── Reverse proxy ─────────────────────────────────────────────────────────
+  traefik:
+    image: traefik:2.7
+    container_name: appwrite-traefik
+    <<: *x-logging
+    restart: unless-stopped
+    command:
+      - --providers.file.directory=/configurations/
+      - --providers.file.watch=true
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.constraints=Label(`traefik.constraint-label-stack`,`appwrite`)
+      - --entrypoints.appwrite_web.address=:80
+      - --entrypoints.appwrite_websecure.address=:443
+    ports:
+      - target: 80
+        published: 80
+        mode: host
+      - target: 443
+        published: 443
+        mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - appwrite-config:/configurations
+    networks:
+      - gateway
+      - appwrite
+
+  # ── Appwrite API ───────────────────────────────────────────────────────────
+  appwrite:
+    image: appwrite/appwrite:1.5.7
+    container_name: appwrite
+    <<: *x-logging
+    restart: unless-stopped
+    networks:
+      - appwrite
+    labels:
+      - traefik.enable=true
+      - traefik.constraint-label-stack=appwrite
+      - traefik.docker.network=appwrite
+      - traefik.http.services.appwrite_api.loadbalancer.server.port=80
+      # HTTP
+      - traefik.http.routers.appwrite_api_http.entrypoints=appwrite_web
+      - traefik.http.routers.appwrite_api_http.rule=PathPrefix(`/`)
+      - traefik.http.routers.appwrite_api_http.service=appwrite_api
+      # HTTPS
+      - traefik.http.routers.appwrite_api_https.entrypoints=appwrite_websecure
+      - traefik.http.routers.appwrite_api_https.rule=PathPrefix(`/`)
+      - traefik.http.routers.appwrite_api_https.service=appwrite_api
+      - traefik.http.routers.appwrite_api_https.tls=true
+    volumes:
+      - appwrite-uploads:/storage/uploads:rw
+      - appwrite-cache:/storage/cache:rw
+      - appwrite-config:/storage/config:rw
+      - appwrite-certificates:/storage/certificates:rw
+      - appwrite-functions:/storage/functions:rw
+    depends_on:
+      - mariadb
+      - redis
+    environment:
+      <<: *x-appwrite-env
+
+  # ── Realtime (WebSocket) ───────────────────────────────────────────────────
+  appwrite-realtime:
+    image: appwrite/appwrite:1.5.7
+    container_name: appwrite-realtime
+    <<: *x-logging
+    restart: unless-stopped
+    entrypoint: realtime
+    networks:
+      - appwrite
+    labels:
+      - traefik.enable=true
+      - traefik.constraint-label-stack=appwrite
+      - traefik.docker.network=appwrite
+      - traefik.http.services.appwrite_realtime.loadbalancer.server.port=80
+      - traefik.http.routers.appwrite_realtime_http.entrypoints=appwrite_web
+      - traefik.http.routers.appwrite_realtime_http.rule=PathPrefix(`/v1/realtime`)
+      - traefik.http.routers.appwrite_realtime_http.service=appwrite_realtime
+      - traefik.http.routers.appwrite_realtime_https.entrypoints=appwrite_websecure
+      - traefik.http.routers.appwrite_realtime_https.rule=PathPrefix(`/v1/realtime`)
+      - traefik.http.routers.appwrite_realtime_https.service=appwrite_realtime
+      - traefik.http.routers.appwrite_realtime_https.tls=true
+    depends_on:
+      - mariadb
+      - redis
+    environment:
+      <<: *x-appwrite-env
+
+  # ── Background workers ─────────────────────────────────────────────────────
+  appwrite-worker-audits:
+    image: appwrite/appwrite:1.5.7
+    <<: *x-logging
+    restart: unless-stopped
+    entrypoint: worker-audits
+    networks:
+      - appwrite
+    depends_on:
+      - redis
+      - mariadb
+    environment:
+      <<: *x-appwrite-env
+
+  appwrite-worker-webhooks:
+    image: appwrite/appwrite:1.5.7
+    <<: *x-logging
+    restart: unless-stopped
+    entrypoint: worker-webhooks
+    networks:
+      - appwrite
+    depends_on:
+      - redis
+      - mariadb
+    environment:
+      <<: *x-appwrite-env
+
+  appwrite-worker-deletes:
+    image: appwrite/appwrite:1.5.7
+    <<: *x-logging
+    restart: unless-stopped
+    entrypoint: worker-deletes
+    networks:
+      - appwrite
+    depends_on:
+      - redis
+      - mariadb
+    volumes:
+      - appwrite-uploads:/storage/uploads:rw
+      - appwrite-cache:/storage/cache:rw
+      - appwrite-functions:/storage/functions:rw
+      - appwrite-builds:/storage/builds:rw
+    environment:
+      <<: *x-appwrite-env
+
+  appwrite-worker-databases:
+    image: appwrite/appwrite:1.5.7
+    <<: *x-logging
+    restart: unless-stopped
+    entrypoint: worker-databases
+    networks:
+      - appwrite
+    depends_on:
+      - redis
+      - mariadb
+    environment:
+      <<: *x-appwrite-env
+
+  appwrite-maintenance:
+    image: appwrite/appwrite:1.5.7
+    <<: *x-logging
+    restart: unless-stopped
+    entrypoint: maintenance
+    networks:
+      - appwrite
+    depends_on:
+      - redis
+      - mariadb
+    environment:
+      <<: *x-appwrite-env
+
+  # ── Data stores ────────────────────────────────────────────────────────────
+  mariadb:
+    image: mariadb:10.7
+    container_name: appwrite-mariadb
+    <<: *x-logging
+    restart: unless-stopped
+    networks:
+      - appwrite
+    volumes:
+      - appwrite-mariadb:/var/lib/mysql:rw
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}
+      MYSQL_DATABASE: appwrite
+      MYSQL_USER: appwrite
+      MYSQL_PASSWORD: ${DB_PASS}
+    command: 'mysqld --innodb-flush-method=fsync'
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: appwrite-redis
+    <<: *x-logging
+    restart: unless-stopped
+    networks:
+      - appwrite
+    volumes:
+      - appwrite-redis:/data:rw
+
+networks:
+  gateway:
+    name: gateway
+  appwrite:
+    name: appwrite
+
+volumes:
+  appwrite-mariadb:
+  appwrite-redis:
+  appwrite-cache:
+  appwrite-uploads:
+  appwrite-certificates:
+  appwrite-functions:
+  appwrite-builds:
+  appwrite-config:

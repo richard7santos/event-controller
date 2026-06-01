@@ -1,12 +1,9 @@
 import React, { useState, useEffect, createContext, useMemo } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ID, Permission, Query, Role } from "appwrite";
-import { account, databases } from "../services/appWriteConfig";
+import { account, databases, DATABASE_ID, USUARIOS_COLLECTION_ID } from "../services/appWriteConfig";
 
 export const AppContext = createContext();
-
-const DATABASE_ID = "68fe300d00286f2ad20a";
-const USERS_COLLECTION_ID = "68fe41620009211f1022";
 
 export const AppProvider = ({ children }) => {
     const [user, setUser] = useState(null);
@@ -65,7 +62,7 @@ export const AppProvider = ({ children }) => {
             // Cria documento de perfil com permissões privadas
             const doc = await databases.createDocument(
                 DATABASE_ID,
-                USERS_COLLECTION_ID,
+                USUARIOS_COLLECTION_ID,
                 ID.unique(),
                 {
                     name,
@@ -113,7 +110,7 @@ export const AppProvider = ({ children }) => {
 
     const fetchUserProfile = async (userId) => {
         try {
-            const response = await databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID, [
+            const response = await databases.listDocuments(DATABASE_ID, USUARIOS_COLLECTION_ID, [
                 Query.equal("userId", userId),
             ]);
             if (response.documents.length > 0) {

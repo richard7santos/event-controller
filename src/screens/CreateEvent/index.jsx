@@ -18,12 +18,11 @@ import {
   storage,
   APPWRITE_ENDPOINT,
   APPWRITE_PROJECT,
+  DATABASE_ID,
+  EVENTOS_COLLECTION_ID,
+  EVENTOS_BUCKET_ID,
 } from "../../services/appWriteConfig";
 import { useNavigation } from "@react-navigation/native";
-
-const DATABASE_ID = "68fe300d00286f2ad20a";
-const EVENTOS_COLLECTION_ID = "eventos";
-const BUCKET_ID = "eventos";
 
 export default function CreateEvent() {
   const navigation = useNavigation();
@@ -73,13 +72,13 @@ export default function CreateEvent() {
 
       // Faz o upload no Appwrite Storage
       const uploadedFile = await storage.createFile(
-        BUCKET_ID,
+        EVENTOS_BUCKET_ID,
         ID.unique(),
         fileToUpload
       );
 
       // Gera a URL pública da imagem
-      const imageUrl = `${APPWRITE_ENDPOINT}/storage/buckets/${BUCKET_ID}/files/${uploadedFile.$id}/view?project=${APPWRITE_PROJECT}`;
+      const imageUrl = `${APPWRITE_ENDPOINT}/storage/buckets/${EVENTOS_BUCKET_ID}/files/${uploadedFile.$id}/view?project=${APPWRITE_PROJECT}`;
 
       setImagem(imageUrl);
 
