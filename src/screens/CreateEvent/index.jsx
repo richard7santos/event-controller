@@ -8,14 +8,12 @@ import {
   Alert,
   ScrollView,
   Button,
-  Platform,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { MaskedTextInput } from "react-native-mask-text";
 import { ID } from "appwrite";
 import {
   databases,
-  storage,
   DATABASE_ID,
   EVENTOS_COLLECTION_ID,
   EVENTOS_BUCKET_ID,
@@ -23,6 +21,7 @@ import {
 } from "../../services/appWriteConfig";
 import { useNavigation } from "@react-navigation/native";
 import { AppContext } from "../../context/AppContext";
+import { uploadToAppwrite } from "../../utils/fileUtils";
 
 export default function CreateEvent() {
   const navigation = useNavigation();
@@ -51,28 +50,8 @@ export default function CreateEvent() {
   const [horaFim, setHoraFim] = useState("");
 
   const uploadImage = async (selected) => {
-    const fileName = `evento_${Date.now()}.jpg`;
-    let fileToUpload;
-
-    if (Platform.OS === "web") {
-      const response = await fetch(selected.uri);
-      const blob = await response.blob();
-      fileToUpload = new File([blob], fileName, { type: blob.type });
-    } else {
-      fileToUpload = {
-        uri: selected.uri,
-        type: "image/jpeg",
-        name: fileName,
-      };
-    }
-
-    const uploadedFile = await storage.createFile(
-      EVENTOS_BUCKET_ID,
-      ID.unique(),
-      fileToUpload
-    );
-
-    setImagemFileId(uploadedFile.$id);
+    const fileId = await uploadToAppwrite(selected.uri, EVENTOS_BUCKET_ID);
+    setImagemFileId(fileId);
     Alert.alert("Sucesso", "Imagem enviada com sucesso!");
   };
 

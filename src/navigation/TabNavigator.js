@@ -1,59 +1,51 @@
 import React, { useContext } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, TouchableOpacity, Text } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 import UserProfile from '../screens/UserProfile';
+import UserAdmin from '../screens/UserAdmin';
 import { EventList } from '../screens/EventListScreen';
 import UserEventsList from '../screens/UserEventList';
 import { AppContext } from '../context/AppContext';
-import { useNavigation } from '@react-navigation/native';
 
 const Tab = createBottomTabNavigator();
 
+const ICONS = {
+    Eventos:        ['calendar',     'calendar-outline'],
+    'Meus Eventos': ['list',         'list-outline'],
+    Usuários:       ['people',       'people-outline'],
+    Perfil:         ['person',       'person-outline'],
+};
+
 const TabNavigator = () => {
-  const { isAdmin } = useContext(AppContext);
-  const navigation = useNavigation();
+    const { isAdmin } = useContext(AppContext);
 
-  return (
-    <>
-      <Tab.Navigator
-        initialRouteName="Eventos"
-        screenOptions={({ route }) => ({
-          headerStyle: {
-            backgroundColor: '#0F62AC',
-          },
-          headerTintColor: '#fff',
-          tabBarActiveTintColor: '#0F62AC',
-          tabBarInactiveTintColor: 'gray',
-          tabBarStyle: {
-            backgroundColor: '#fff',
-          },
-          tabBarIcon: ({ focused, color, size }) => {
-            let iconName;
+    return (
+        <Tab.Navigator
+            initialRouteName="Eventos"
+            screenOptions={({ route }) => ({
+                headerStyle: { backgroundColor: '#0F62AC' },
+                headerTintColor: '#fff',
+                tabBarActiveTintColor: '#0F62AC',
+                tabBarInactiveTintColor: 'gray',
+                tabBarStyle: { backgroundColor: '#fff' },
+                tabBarIcon: ({ focused, color, size }) => {
+                    const [active, inactive] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline'];
+                    return <Ionicons name={focused ? active : inactive} size={size} color={color} />;
+                },
+            })}
+        >
+            <Tab.Screen name="Eventos" component={EventList} />
 
-            if (route.name === 'Eventos') {
-              iconName = focused ? 'calendar' : 'calendar-outline';
-            } else if (route.name === 'Meus Eventos') {
-              iconName = focused ? 'list' : 'list-outline';
-            } else if (route.name === 'Perfil') {
-              iconName = focused ? 'person' : 'person-outline';
-            }
+            {isAdmin ? (
+                <Tab.Screen name="Usuários" component={UserAdmin} />
+            ) : (
+                <Tab.Screen name="Meus Eventos" component={UserEventsList} />
+            )}
 
-            return <Ionicons name={iconName} size={size} color={color} />;
-          },
-        })}
-      >
-        <Tab.Screen name="Eventos" component={EventList} />
-        {!isAdmin &&(
-          <Tab.Screen name="Meus Eventos" component={UserEventsList} />
-        )}
-        <Tab.Screen name="Perfil" component={UserProfile} />
-      </Tab.Navigator>
-   
-        </>
-      
-  );
+            <Tab.Screen name="Perfil" component={UserProfile} />
+        </Tab.Navigator>
+    );
 };
 
 export default TabNavigator;

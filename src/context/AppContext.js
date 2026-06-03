@@ -80,7 +80,9 @@ export const AppProvider = ({ children }) => {
                 },
                 [
                     Permission.read(Role.user(newUser.$id)),
+                    Permission.read(Role.users()),     // permite admin listar usuários
                     Permission.update(Role.user(newUser.$id)),
+                    Permission.update(Role.users()),   // permite admin alterar role
                     Permission.delete(Role.user(newUser.$id)),
                 ]
             );
@@ -102,6 +104,20 @@ export const AppProvider = ({ children }) => {
             alert("Erro: " + msg);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const updateUserProfile = async (updates) => {
+        try {
+            const updated = await databases.updateDocument(
+                DATABASE_ID,
+                USUARIOS_COLLECTION_ID,
+                userProfile.$id,
+                updates
+            );
+            setUserProfile(updated);
+        } catch (error) {
+            throw error;
         }
     };
 
@@ -146,7 +162,8 @@ export const AppProvider = ({ children }) => {
                 login,
                 logout,
                 signUp,
-                isAdmin
+                isAdmin,
+                updateUserProfile,
             }}
         >
             {children}

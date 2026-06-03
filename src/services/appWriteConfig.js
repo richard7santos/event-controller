@@ -18,6 +18,9 @@ export const EVENTOS_COLLECTION_ID =
 export const EVENTOS_BUCKET_ID =
     process.env.EXPO_PUBLIC_EVENTOS_BUCKET_ID ?? "eventos";
 
+export const USUARIOS_BUCKET_ID =
+    process.env.EXPO_PUBLIC_USUARIOS_BUCKET_ID ?? "usuarios";
+
 const client = new Client()
     .setEndpoint(APPWRITE_ENDPOINT)
     .setProject(APPWRITE_PROJECT);
@@ -31,15 +34,15 @@ export { client, APPWRITE_ENDPOINT, APPWRITE_PROJECT };
  * Constrói a URL pública de um arquivo do Storage usando o endpoint atual.
  * Aceita tanto um fileId puro quanto uma URL completa antiga (retrocompatível).
  */
-export const getFileUrl = (fileIdOrUrl) => {
+export const getFileUrl = (fileIdOrUrl, bucketId = EVENTOS_BUCKET_ID) => {
     if (!fileIdOrUrl) return null;
-    // Se é uma URL completa (dado antigo), extrai o fileId e reconstrói
+    // Se é uma URL completa (dado antigo), extrai o fileId e reconstrói com endpoint atual
     if (fileIdOrUrl.includes('/files/')) {
         const match = fileIdOrUrl.match(/\/files\/([^\/\?]+)/);
         if (match) {
-            return `${APPWRITE_ENDPOINT}/storage/buckets/${EVENTOS_BUCKET_ID}/files/${match[1]}/view?project=${APPWRITE_PROJECT}`;
+            return `${APPWRITE_ENDPOINT}/storage/buckets/${bucketId}/files/${match[1]}/view?project=${APPWRITE_PROJECT}`;
         }
     }
     // Se é só o fileId
-    return `${APPWRITE_ENDPOINT}/storage/buckets/${EVENTOS_BUCKET_ID}/files/${fileIdOrUrl}/view?project=${APPWRITE_PROJECT}`;
+    return `${APPWRITE_ENDPOINT}/storage/buckets/${bucketId}/files/${fileIdOrUrl}/view?project=${APPWRITE_PROJECT}`;
 };
