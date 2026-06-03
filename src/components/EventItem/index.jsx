@@ -1,46 +1,37 @@
 import React from "react";
-import styled from "styled-components";
+import { View, Text, Pressable, Image } from "react-native";
 import { useNavigation } from '@react-navigation/native';
-import { Pressable } from "react-native";
 import { styles } from "./EventItem.style";
-
-const Card = styled.div`
-  background: #fff;
-  border-radius: 12px;
-  padding: 1rem;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  margin-bottom: 1rem;
-`;
-
-const Title = styled.h3`
-  font-weight: bold;
-  margin-bottom: 0.5rem;
-`;
-
-const Info = styled.p`
-  margin: 0.25rem 0;
-`;
+import { getFileUrl } from "../../services/appWriteConfig";
 
 const EventItem = ({ evento }) => {
     const navigation = useNavigation();
 
     const handlePress = () => {
-        navigation.navigate('EventDetail', { evento })
+        navigation.navigate('EventDetail', { evento });
     };
+
     return (
         <Pressable onPress={handlePress} style={styles.container}>
-            <Card>
-                <Title>{evento.nome}</Title>
-                <Info>Local: {evento.local || "Não informado"}</Info>
-                <Info>Data: {evento.data}</Info>
-                <Info>
+            {evento.imagem ? (
+                <Image
+                    source={{ uri: getFileUrl(evento.imagem) }}
+                    style={styles.image}
+                    resizeMode="cover"
+                />
+            ) : null}
+            <View style={styles.content}>
+                <Text style={styles.title}>{evento.nome}</Text>
+                <Text style={styles.detail}>Local: {evento.local || "Não informado"}</Text>
+                <Text style={styles.detail}>Data: {evento.data}</Text>
+                <Text style={styles.detail}>
                     Horário:{" "}
                     {evento.horaInicio && evento.horaFim
                         ? `${evento.horaInicio} às ${evento.horaFim}`
                         : "Não informado"}
-                </Info>
-                <Info>Vagas: {evento.lotacaoMaxima || "Não informado"}</Info>
-            </Card>
+                </Text>
+                <Text style={styles.detail}>Vagas: {evento.lotacaoMaxima || "Não informado"}</Text>
+            </View>
         </Pressable>
     );
 };

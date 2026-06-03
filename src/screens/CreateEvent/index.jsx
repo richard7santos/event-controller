@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
 import {
   View,
   Text,
@@ -16,16 +16,27 @@ import { ID } from "appwrite";
 import {
   databases,
   storage,
-  APPWRITE_ENDPOINT,
-  APPWRITE_PROJECT,
   DATABASE_ID,
   EVENTOS_COLLECTION_ID,
   EVENTOS_BUCKET_ID,
+  getFileUrl,
 } from "../../services/appWriteConfig";
 import { useNavigation } from "@react-navigation/native";
+import { AppContext } from "../../context/AppContext";
 
 export default function CreateEvent() {
   const navigation = useNavigation();
+  const { isAdmin } = useContext(AppContext);
+
+  if (!isAdmin) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 24 }}>
+        <Text style={{ fontSize: 18, color: "#cc0000", textAlign: "center" }}>
+          Acesso restrito. Apenas administradores podem criar eventos.
+        </Text>
+      </View>
+    );
+  }
 
   const [nome, setNome] = useState("");
   const [local, setLocal] = useState("");
@@ -33,63 +44,81 @@ export default function CreateEvent() {
   const [lotacaoMaxima, setLotacaoMaxima] = useState("");
   const [informacoesGerais, setInformacoesGerais] = useState("");
   const [participantes] = useState([]);
-  const [imagem, setImagem] = useState(null);
+  const [imagemFileId, setImagemFileId] = useState(null);
 
   const [data, setData] = useState("");
   const [horaInicio, setHoraInicio] = useState("");
   const [horaFim, setHoraFim] = useState("");
 
-  // Função para selecionar e enviar a imagem
-  const pickImage = async () => {
+  const uploadImage = async (selected) => {
+    const fileName = `evento_${Date.now()}.jpg`;
+    let fileToUpload;
+
+    if (Platform.OS === "web") {
+      const response = await fetch(selected.uri);
+      const blob = await response.blob();
+      fileToUpload = new File([blob], fileName, { type: blob.type });
+    } else {
+      fileToUpload = {
+        uri: selected.uri,
+        type: "image/jpeg",
+        name: fileName,
+      };
+    }
+
+    const uploadedFile = await storage.createFile(
+      EVENTOS_BUCKET_ID,
+      ID.unique(),
+      fileToUpload
+    );
+
+    setImagemFileId(uploadedFile.$id);
+    Alert.alert("Sucesso", "Imagem enviada com sucesso!");
+  };
+
+  const pickFromGallery = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
-        quality: 1,
+        quality: 0.8,
       });
-
-      if (result.canceled) return;
-
-      const selected = result.assets[0];
-      const fileName = `evento_${Date.now()}.jpg`;
-
-      let fileToUpload;
-
-      if (Platform.OS === "web") {
-        // --- WEB ---
-        const response = await fetch(selected.uri);
-        const blob = await response.blob();
-
-        fileToUpload = new File([blob], fileName, { type: blob.type });
-      } else {
-        // --- MOBILE (Expo) ---
-        fileToUpload = {
-          uri: selected.uri,
-          type: "image/jpeg",
-          name: fileName,
-        };
-      }
-
-      // Faz o upload no Appwrite Storage
-      const uploadedFile = await storage.createFile(
-        EVENTOS_BUCKET_ID,
-        ID.unique(),
-        fileToUpload
-      );
-
-      // Gera a URL pública da imagem
-      const imageUrl = `${APPWRITE_ENDPOINT}/storage/buckets/${EVENTOS_BUCKET_ID}/files/${uploadedFile.$id}/view?project=${APPWRITE_PROJECT}`;
-
-      setImagem(imageUrl);
-
-      Alert.alert("Sucesso", "Imagem enviada com sucesso!");
+      if (!result.canceled) await uploadImage(result.assets[0]);
     } catch (error) {
-      console.error("Erro no upload:", error);
-      Alert.alert("Erro", "Falha ao selecionar ou enviar imagem.");
+      Alert.alert("Erro", "Não foi possível acessar a galeria.");
     }
   };
 
-  // Função para salvar o evento
+  const pickFromCamera = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permissão negada", "Permita o acesso à câmera nas configurações do dispositivo.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+      if (!result.canceled) await uploadImage(result.assets[0]);
+    } catch (error) {
+      Alert.alert("Erro", "Não foi possível acessar a câmera.");
+    }
+  };
+
+  const handlePickImage = () => {
+    Alert.alert(
+      "Adicionar Imagem",
+      "Como deseja selecionar a imagem?",
+      [
+        { text: "Galeria", onPress: pickFromGallery },
+        { text: "Câmera", onPress: pickFromCamera },
+        { text: "Cancelar", style: "cancel" },
+      ]
+    );
+  };
+
   const handleSaveEvent = async () => {
     if (!nome || !local || !endereco || !lotacaoMaxima || !data || !horaInicio) {
       Alert.alert("Erro", "Preencha todos os campos obrigatórios!");
@@ -113,7 +142,7 @@ export default function CreateEvent() {
           endereco,
           lotacaoMaxima: lotacaoInt,
           informacoesGerais,
-          imagem,
+          imagem: imagemFileId,
           participantes,
           data,
           horaInicio,
@@ -207,21 +236,16 @@ export default function CreateEvent() {
         style={[styles.input, { height: 80 }]}
       />
 
-      {imagem && (
+      {imagemFileId ? (
         <Image
-          source={{ uri: imagem }}
-          style={{
-            width: "100%",
-            height: 200,
-            borderRadius: 10,
-            marginBottom: 10,
-          }}
+          source={{ uri: getFileUrl(imagemFileId) }}
+          style={{ width: "100%", height: 200, borderRadius: 10, marginBottom: 10 }}
         />
-      )}
+      ) : null}
 
-      <TouchableOpacity onPress={pickImage} style={styles.imageButton}>
+      <TouchableOpacity onPress={handlePickImage} style={styles.imageButton}>
         <Text style={{ color: "#fff", textAlign: "center" }}>
-          Selecionar Imagem
+          {imagemFileId ? "Alterar Imagem" : "Selecionar Imagem"}
         </Text>
       </TouchableOpacity>
 

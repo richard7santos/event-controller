@@ -1,4 +1,4 @@
-import React, { useState, useEffect, createContext, useMemo } from "react";
+import React, { useState, useEffect, createContext } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ID, Permission, Query, Role } from "appwrite";
 import { account, databases, DATABASE_ID, USUARIOS_COLLECTION_ID } from "../services/appWriteConfig";
@@ -9,7 +9,8 @@ export const AppProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [userProfile, setUserProfile] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [isAdmin, setIsAdmin] = useState(true);
+
+    const isAdmin = userProfile?.role === "admin";
 
 
 
@@ -103,10 +104,6 @@ export const AppProvider = ({ children }) => {
             setLoading(false);
         }
     };
-
-    useMemo(() => {
-        if (userProfile?.role === "admin") setIsAdmin(true);
-    }, [userProfile]);
 
     const fetchUserProfile = async (userId) => {
         try {

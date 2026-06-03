@@ -5,15 +5,15 @@ import {
     ScrollView,
     ActivityIndicator,
     Alert,
-    Button,
     Image,
     TouchableOpacity,
 } from "react-native";
-import { databases, DATABASE_ID, EVENTOS_COLLECTION_ID } from "../../services/appWriteConfig";
+import { databases, DATABASE_ID, EVENTOS_COLLECTION_ID, getFileUrl } from "../../services/appWriteConfig";
 import { styles } from "./EventDetail.styles";
 import { AppContext } from "../../context/AppContext";
 import ModalConfirmation from "../../components/ModalConfirmation";
 import { useNavigation } from "@react-navigation/native";
+import Ionicons from "react-native-vector-icons/Ionicons";
 
 const EventDetail = ({ route }) => {
     const navigation = useNavigation();
@@ -29,6 +29,7 @@ const EventDetail = ({ route }) => {
     useEffect(() => {
         fetchEvent();
     }, []);
+
     const fetchEvent = async () => {
         try {
             const response = await databases.getDocument(
@@ -37,25 +38,18 @@ const EventDetail = ({ route }) => {
                 eventId
             );
 
-            // converte cada string JSON em objeto participante
             const participantes = (response.participantes || []).map((p) => {
                 try {
                     return JSON.parse(p);
                 } catch {
-                    console.warn("Erro ao converter participante:", p);
                     return null;
                 }
             }).filter(Boolean);
 
-            setEvent({
-                ...response,
-                participantes,
-            });
+            setEvent({ ...response, participantes });
 
-            // verifica se o usuário já está inscrito
             const jaInscrito = participantes.some((p) => p.id === user.$id);
             setIsParticipant(jaInscrito);
-
         } catch (error) {
             console.error("Erro ao buscar evento:", error.message);
         } finally {
@@ -63,21 +57,22 @@ const EventDetail = ({ route }) => {
         }
     };
 
-
     const handleInscricao = async () => {
         try {
-            const novoParticipante = JSON.stringify({
+            const novoParticipante = {
                 id: user.$id,
                 nome: userProfile.name || "Usuário",
-            });
+                checkedIn: false,
+                checkinAt: null,
+            };
 
-            const participantesAtualizados = [
+            const todosParticipantes = [
                 ...(event.participantes || []),
                 novoParticipante,
             ];
 
             await databases.updateDocument(DATABASE_ID, EVENTOS_COLLECTION_ID, eventId, {
-                participantes: participantesAtualizados,
+                participantes: todosParticipantes.map((p) => JSON.stringify(p)),
             });
 
             Alert.alert("Sucesso", "Inscrição realizada com sucesso!");
@@ -96,7 +91,7 @@ const EventDetail = ({ route }) => {
             );
 
             await databases.updateDocument(DATABASE_ID, EVENTOS_COLLECTION_ID, eventId, {
-                participantes: participantesAtualizados,
+                participantes: participantesAtualizados.map((p) => JSON.stringify(p)),
             });
 
             Alert.alert("Cancelado", "Inscrição cancelada.");
@@ -145,6 +140,14 @@ const EventDetail = ({ route }) => {
         <ScrollView contentContainerStyle={styles.container}>
             <Text style={styles.title}>{event.nome}</Text>
 
+            {event.imagem ? (
+                <Image
+                    source={{ uri: getFileUrl(event.imagem) }}
+                    style={{ width: "100%", height: 220, borderRadius: 10, marginBottom: 16 }}
+                    resizeMode="cover"
+                />
+            ) : null}
+
             <Text style={styles.label}>Data:</Text>
             <Text style={styles.text}>{event.data}</Text>
 
@@ -174,54 +177,51 @@ const EventDetail = ({ route }) => {
                 {event.informacoesGerais || "Não informado"}
             </Text>
 
-            {event.imagem && (
-                <Image
-                    source={{ uri: event.imagem }}
-                    style={{
-                        width: "100%",
-                        height: 200,
-                        borderRadius: 8,
-                        marginTop: 16,
-                    }}
-                    resizeMode="cover"
-                />
-            )}
-
             {!isAdmin && (
-                <View style={{ marginTop: 20 }}>
+                <View style={{ marginTop: 20, gap: 12 }}>
                     {isParticipant ? (
-                        <Button
-                            title="Cancelar Inscrição"
-                            color="#cc0000"
-                            onPress={() => handleOpenModal("cancelar")}
-                        />
+                        <>
+                            <TouchableOpacity
+                                style={qrButtonStyle}
+                                onPress={() =>
+                                    navigation.navigate("EventQRCode", {
+                                        eventoId: eventId,
+                                        eventoNome: event.nome,
+                                        eventoData: event.data,
+                                        userId: user.$id,
+                                    })
+                                }
+                            >
+                                <Ionicons name="qr-code-outline" size={20} color="#fff" />
+                                <Text style={qrButtonTextStyle}>Ver meu QR Code</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={cancelButtonStyle}
+                                onPress={() => handleOpenModal("cancelar")}
+                            >
+                                <Text style={cancelButtonTextStyle}>Cancelar Inscrição</Text>
+                            </TouchableOpacity>
+                        </>
                     ) : (
-                        <Button
-                            title="Inscrever-se"
+                        <TouchableOpacity
+                            style={[inscricaoButtonStyle, vagasDisponiveis <= 0 && disabledButtonStyle]}
                             onPress={() => handleOpenModal("inscrever")}
                             disabled={vagasDisponiveis <= 0}
-                        />
+                        >
+                            <Text style={inscricaoButtonTextStyle}>
+                                {vagasDisponiveis <= 0 ? "Evento Lotado" : "Inscrever-se"}
+                            </Text>
+                        </TouchableOpacity>
                     )}
                 </View>
             )}
 
             {isAdmin && (
                 <TouchableOpacity
-                    style={{
-                        backgroundColor: "#007BFF",
-                        paddingVertical: 12,
-                        paddingHorizontal: 24,
-                        borderRadius: 8,
-                        alignItems: "center",
-                        marginTop: 20,
-                    }}
+                    style={adminButtonStyle}
                     onPress={() => navigation.navigate("EventAdmin", { evento: event })}
                 >
-                    <Text
-                        style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}
-                    >
-                        Administrar
-                    </Text>
+                    <Text style={adminButtonTextStyle}>Administrar Evento</Text>
                 </TouchableOpacity>
             )}
 
@@ -238,5 +238,48 @@ const EventDetail = ({ route }) => {
         </ScrollView>
     );
 };
+
+const qrButtonStyle = {
+    backgroundColor: "#0F62AC",
+    paddingVertical: 13,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+};
+const qrButtonTextStyle = { color: "#fff", fontSize: 15, fontWeight: "bold" };
+
+const inscricaoButtonStyle = {
+    backgroundColor: "#0F62AC",
+    paddingVertical: 13,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: "center",
+};
+const inscricaoButtonTextStyle = { color: "#fff", fontSize: 15, fontWeight: "bold" };
+
+const disabledButtonStyle = { backgroundColor: "#aaa" };
+
+const cancelButtonStyle = {
+    borderWidth: 1.5,
+    borderColor: "#cc0000",
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: "center",
+};
+const cancelButtonTextStyle = { color: "#cc0000", fontSize: 15, fontWeight: "600" };
+
+const adminButtonStyle = {
+    backgroundColor: "#0F62AC",
+    paddingVertical: 13,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: "center",
+    marginTop: 20,
+};
+const adminButtonTextStyle = { color: "#fff", fontSize: 16, fontWeight: "bold" };
 
 export default EventDetail;
